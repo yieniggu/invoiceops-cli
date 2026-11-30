@@ -85,3 +85,35 @@ describe("validateBatch", () => {
     expect(issuesOf([valid, { ...valid, rut: "11111111-1" }]).join("\n")).toContain("duplicates users[0]");
   });
 });
+
+describe("deployModels in batch permissions", () => {
+  const user = (permissions: object) => [
+    {
+      name: "A B",
+      rut: "11.111.111-1",
+      memberships: [{ organizationId: "org-1", role: "USER", permissions }],
+    },
+  ];
+  const base = { readInvoices: true, createInvoices: false, deleteOwnInvoices: false, deleteOthersInvoices: false };
+
+  it("accepts deployModels and defaults it to false", () => {
+    expect(validateBatch(user({ ...base, deployModels: true }))[0]?.memberships[0]?.permissions?.deployModels).toBe(true);
+    expect(validateBatch(user(base))[0]?.memberships[0]?.permissions?.deployModels).toBe(false);
+  });
+});
+
+describe("readModels in batch permissions", () => {
+  const user = (permissions: object) => [
+    {
+      name: "A B",
+      rut: "11.111.111-1",
+      memberships: [{ organizationId: "org-1", role: "USER", permissions }],
+    },
+  ];
+  const base = { readInvoices: true, createInvoices: false, deleteOwnInvoices: false, deleteOthersInvoices: false };
+
+  it("accepts readModels and defaults it to false", () => {
+    expect(validateBatch(user({ ...base, readModels: true }))[0]?.memberships[0]?.permissions?.readModels).toBe(true);
+    expect(validateBatch(user(base))[0]?.memberships[0]?.permissions?.readModels).toBe(false);
+  });
+});

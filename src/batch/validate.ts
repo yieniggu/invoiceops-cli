@@ -12,11 +12,15 @@ export const MAX_PASSWORD_LENGTH = 256;
 
 const hasNoNul = (value: string) => !value.includes("\u0000");
 
-const PermissionsSchema = z.strictObject({
+export const PermissionsSchema = z.strictObject({
   readInvoices: z.boolean(),
   createInvoices: z.boolean(),
   deleteOwnInvoices: z.boolean(),
   deleteOthersInvoices: z.boolean(),
+  /** "Escribir y desplegar modelos" (write implies read). */
+  deployModels: z.boolean().default(false),
+  /** "Ver modelos". */
+  readModels: z.boolean().default(false),
 });
 
 const GroupGrantSchema = z.strictObject({

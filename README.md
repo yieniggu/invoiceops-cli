@@ -18,6 +18,8 @@ pnpm dev                    # run from source with tsx
 ```
 invoiceops                         Interactive menu
 invoiceops users import <file>     Create users from a JSON file (asks to confirm unless --yes)
+  invoiceops cohort provision <file> Provision a whole cohort from a JSON file
+  --update-permissions             With cohort provision: update permissions of users that already exist
   --url <url>                      API base URL
   -y, --yes                        Skip confirmation of the import
   -h, --help / -v, --version
@@ -29,7 +31,8 @@ Menu (UI text is in Spanish):
 2. Create groups in an existing organization.
 3. Create one user (memberships in one or more organizations, per-organization and per-group invoice permissions).
 4. Create users from a JSON file.
-5. Exit (logs out).
+5. Provision a cohort from a JSON file (groups, users, permissions, models).
+6. Exit (logs out).
 
 Organization creation requires the RUT of an **existing** user as first administrator (the prompt defaults to the logged-in RUT). User and organization creation require the platform administrator account; the server answers 403 otherwise.
 
@@ -85,11 +88,38 @@ An array of `POST /admin/users` bodies. See `examples/users.example.json`.
 ]
 ```
 
-- `role` is `ADMIN` or `USER`. When present, `permissions` must contain all four flags; omitted means all false.
+- `role` is `ADMIN` or `USER`. When present, `permissions` must contain the four invoice flags; `deployModels` («Escribir y desplegar modelos») and `readModels` («Ver modelos») are optional (default false; write implies read). Omitted `permissions` means all false.
 - `temporaryPassword` is optional (8 to 256 characters). When omitted, the server generates one.
 - Unknown fields, duplicate RUTs, organizations or groups, and invalid RUTs are rejected before anything is sent.
 
 The importer shows a summary, asks for confirmation (unless `--yes`), then creates users one by one, continuing after failures and printing `OK`/`FAIL` with the error code per user plus final totals. Server-generated temporary passwords are never printed: they are written to `<input>.passwords.json` (mode 0600). Deliver them securely and delete the file afterwards.
+
+## Cohort provisioning
+
+```
+invoiceops cohort provision <file> [--url <url>] [--yes] [--update-permissions]
+```
+
+```json
+{
+  "organizationId": "<uuid>",
+  "enableModels": true,
+  "organizationPermissions": { "readInvoices": true, "createInvoices": false, "deleteOwnInvoices": false, "deleteOthersInvoices": false, "deployModels": false, "readModels": false },
+  "groupPermissions": { "readInvoices": true, "createInvoices": true, "deleteOwnInvoices": true, "deleteOthersInvoices": true, "deployModels": true, "readModels": true },
+  "students": [
+    { "name": "Example Student", "rut": "11.111.111-1", "email": "student@example.test", "group": "Example Student" },
+    { "name": "Short Rut Student", "rut": "8998605-2", "group": "Short Rut Student", "temporaryPassword": "08998605" }
+  ]
+}
+```
+
+- Everything is validated before any request: RUT check digit, duplicate RUTs, duplicate group names, required fields; unknown fields are rejected. A summary is shown and confirmed unless `--yes`.
+- `enableModels` sets `mlEnabled` on the organization (`PATCH /organizations/{id}`, idempotent).
+- Groups of the organization are listed; one whose name matches exactly is reused (`existente`), otherwise it is created (`creado`).
+- Each student is created with a temporary password, a USER membership with `organizationPermissions` and membership in their own group with `groupPermissions`. The password is the optional per-student `temporaryPassword` (8 to 256 characters, validated before anything is sent) or, when absent, the RUT body without the check digit. If the RUT body is shorter than the API minimum (8 characters, e.g. `8998605`) and no explicit password is given, the student is reported and skipped; nothing is padded. The summary shows how many students have an explicit password, never the passwords.
+- `email` is validated but not sent: `POST /admin/users` does not accept it.
+- A RUT that already exists is reported as `existente` and skipped; with `--update-permissions` its organization and group permissions are replaced with the requested ones (`deployModels` and `readModels` that the file does not declare are left unchanged) and it is added to its group if missing.
+- Failures never stop the run; totals are printed at the end. Passwords are never printed and no passwords file is written (they come from the file or derive from the RUT). Users must change it at first login.
 
 ## Security notes
 

@@ -9,6 +9,10 @@ export interface InvoicePermissions {
   createInvoices: boolean;
   deleteOwnInvoices: boolean;
   deleteOthersInvoices: boolean;
+  /** Optional on create (the API defaults it to false). */
+  deployModels?: boolean;
+  /** Optional on create (the API defaults it to false). */
+  readModels?: boolean;
 }
 
 export interface GroupGrant {
@@ -34,3 +38,6 @@ export interface CreateUserRequest {
 export type CreateUserFn = (
   request: CreateUserRequest,
 ) => Promise<CreateUserResponse>;
+
+/** The five permission flags sent when replacing or granting memberships. */
+export type PermissionFlags = Required<InvoicePermissions>;

@@ -7,11 +7,14 @@ export type Route = (method: string, path: string) => Response | undefined;
 /** HTTP client over a mocked fetch; `route` answers by method and path. */
 export function routedClient(route: Route) {
   const calls: string[] = [];
+  const requests: { method: string; path: string; body: unknown }[] = [];
   const fetchImpl = vi.fn((input: URL | string, init?: RequestInit) => {
     const url = new URL(input);
     const method = init?.method ?? "GET";
     const path = url.pathname.replace("/api/v1", "");
     calls.push(`${method} ${path}`);
+    const raw = typeof init?.body === "string" ? init.body : undefined;
+    requests.push({ method, path, body: raw ? JSON.parse(raw) : undefined });
     const response = route(method, path);
     return Promise.resolve(response ?? Response.json({}, { status: 404 }));
   });
@@ -20,7 +23,7 @@ export function routedClient(route: Route) {
     userAgent: "invoiceops-cli/test",
     fetchImpl: fetchImpl as unknown as typeof fetch,
   });
-  return { client, calls, fetchImpl };
+  return { client, calls, requests, fetchImpl };
 }
 
 export const PROFILE = {

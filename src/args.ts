@@ -4,8 +4,12 @@ export interface ParsedArgs {
   help: boolean;
   version: boolean;
   yes: boolean;
+  updatePermissions: boolean;
   url: string;
-  command: { kind: "interactive" } | { kind: "import"; file: string };
+  command:
+    | { kind: "interactive" }
+    | { kind: "import"; file: string }
+    | { kind: "cohort"; file: string };
 }
 
 export class UsageError extends Error {}
@@ -16,10 +20,15 @@ Usage:
   invoiceops                         Interactive menu
   invoiceops users import <file>     Create users from a JSON file
                                      (asks for confirmation unless --yes)
+  invoiceops cohort provision <file> Provision a whole cohort (groups, users,
+                                     permissions, models) from a JSON file
 
 Options:
   --url <url>   API base URL (default: INVOICEOPS_URL or ${DEFAULT_BASE_URL})
   -y, --yes     Skip the confirmation of "users import"
+  --update-permissions
+                Existing users of "cohort provision": update their organization
+                and group permissions (default: report and skip)
   -h, --help    Show this help
   -v, --version Show the version
 
@@ -37,6 +46,7 @@ export function parseArgs(
   let help = false;
   let version = false;
   let yes = false;
+  let updatePermissions = false;
   const positional: string[] = [];
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -44,6 +54,7 @@ export function parseArgs(
     if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--version" || arg === "-v") version = true;
     else if (arg === "--yes" || arg === "-y") yes = true;
+    else if (arg === "--update-permissions") updatePermissions = true;
     else if (arg === "--url") {
       const value = argv[i + 1];
       if (!value) throw new UsageError("--url requires a value");
@@ -55,11 +66,35 @@ export function parseArgs(
   }
 
   if (positional.length === 0) {
-    return { help, version, yes, url, command: { kind: "interactive" } };
+    return {
+      help,
+      version,
+      yes,
+      updatePermissions,
+      url,
+      command: { kind: "interactive" },
+    };
   }
   const [a, b, file, ...rest] = positional;
   if (a === "users" && b === "import" && file && rest.length === 0) {
-    return { help, version, yes, url, command: { kind: "import", file } };
+    return {
+      help,
+      version,
+      yes,
+      updatePermissions,
+      url,
+      command: { kind: "import", file },
+    };
+  }
+  if (a === "cohort" && b === "provision" && file && rest.length === 0) {
+    return {
+      help,
+      version,
+      yes,
+      updatePermissions,
+      url,
+      command: { kind: "cohort", file },
+    };
   }
   throw new UsageError(`Unknown command: ${positional.join(" ")}`);
 }

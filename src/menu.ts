@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 
+import { cohortProvisionCommand } from "./commands/cohortProvision.js";
 import { createGroupsCommand } from "./commands/createGroupsCommand.js";
 import { createOrganizationCommand } from "./commands/createOrganization.js";
 import { createUserCommand } from "./commands/createUser.js";
@@ -7,7 +8,7 @@ import { importUsersCommand } from "./commands/importUsers.js";
 import type { Session } from "./session.js";
 import { ask, reportError } from "./ui.js";
 
-type Action = "org" | "groups" | "user" | "batch" | "exit";
+type Action = "org" | "groups" | "user" | "batch" | "cohort" | "exit";
 
 export async function runMenu(session: Session): Promise<void> {
   if (!session.profile.isPlatformAdministrator) {
@@ -26,6 +27,7 @@ export async function runMenu(session: Session): Promise<void> {
             { value: "groups", label: "Crear grupos en una organización existente" },
             { value: "user", label: "Crear usuario" },
             { value: "batch", label: "Crear usuarios desde un archivo JSON" },
+            { value: "cohort", label: "Provisionar cohorte desde JSON" },
             { value: "exit", label: "Salir" },
           ],
         }),
@@ -39,7 +41,21 @@ export async function runMenu(session: Session): Promise<void> {
       if (action === "org") await createOrganizationCommand(session);
       else if (action === "groups") await createGroupsCommand(session);
       else if (action === "user") await createUserCommand(session);
-      else {
+      else if (action === "cohort") {
+        const path = ask(
+          await p.text({
+            message: "Ruta del archivo JSON de la cohorte",
+            validate: (v) => ((v ?? "").trim() ? undefined : "Requerido"),
+          }),
+        ).trim();
+        const updatePermissions = ask(
+          await p.confirm({
+            message: "¿Actualizar permisos de usuarios que ya existen?",
+            initialValue: false,
+          }),
+        );
+        await cohortProvisionCommand(session, path, { yes: false, updatePermissions });
+      } else {
         const path = ask(
           await p.text({
             message: "Ruta del archivo JSON",

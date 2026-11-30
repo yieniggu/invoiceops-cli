@@ -2,6 +2,7 @@
 import * as p from "@clack/prompts";
 
 import { parseArgs, UsageError, USAGE } from "./args.js";
+import { cohortProvisionCommand, loadCohortOrReport } from "./commands/cohortProvision.js";
 import { importUsersCommand, loadOrReport } from "./commands/importUsers.js";
 import { createHttpClient } from "./http/client.js";
 import { runMenu } from "./menu.js";
@@ -45,6 +46,12 @@ async function main(): Promise<number> {
       if (!preloaded) return 1;
     }
 
+    let cohortPlan;
+    if (args.command.kind === "cohort") {
+      cohortPlan = await loadCohortOrReport(args.command.file);
+      if (!cohortPlan) return 1;
+    }
+
     session = await openSession(client);
     p.log.success(`Sesión iniciada como ${session.profile.name}`);
 
@@ -52,6 +59,14 @@ async function main(): Promise<number> {
       const ok = await importUsersCommand(session, args.command.file, {
         yes: args.yes,
         ...(preloaded ? { preloaded } : {}),
+      });
+      return ok ? 0 : 1;
+    }
+    if (args.command.kind === "cohort") {
+      const ok = await cohortProvisionCommand(session, args.command.file, {
+        yes: args.yes,
+        updatePermissions: args.updatePermissions,
+        ...(cohortPlan ? { preloaded: cohortPlan } : {}),
       });
       return ok ? 0 : 1;
     }
